@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS `account` (
     `account_no`   VARCHAR(32)     NOT NULL COMMENT '账户号',
     `owner_type`   TINYINT         NOT NULL COMMENT '归属类型：1 用户 2 商户 3 内部',
     `owner_id`     BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '归属 ID（user.id / merchant.id，内部户为 0）',
-    `account_type` TINYINT         NOT NULL COMMENT '账户类型：1 用户余额 2 商户可用户 3 商户待结算 4 备付金 5 手续费收入',
+    `account_type` TINYINT         NOT NULL COMMENT '账户类型：1 用户余额 2 商户可用 3 商户待结算 4 备付金 5 手续费收入',
     `direction`    TINYINT         NOT NULL COMMENT '余额方向：1 借 2 贷',
     `currency`     CHAR(3)         NOT NULL DEFAULT 'CNY' COMMENT '币种',
     `status`       TINYINT         NOT NULL DEFAULT 1 COMMENT '状态：1 正常 0 冻结/关闭',
