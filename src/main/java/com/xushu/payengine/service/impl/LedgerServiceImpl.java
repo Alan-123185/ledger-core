@@ -1,5 +1,7 @@
 package com.xushu.payengine.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.xushu.payengine.common.BizType;
+import com.xushu.payengine.common.Direction;
 import com.xushu.payengine.common.ErrorCode;
 import com.xushu.payengine.dto.EntryParam;
 import com.xushu.payengine.exception.BusinessException;
@@ -27,12 +29,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class LedgerServiceImpl implements LedgerService {
 
-    private static final int DIRECTION_DEBIT = 1;
-    private static final int DIRECTION_CREDIT = 2;
     private static final int STATUS_NORMAL = 1;
-    private static final int BIZ_TYPE_RECHARGE = 1;
-    private static final int BIZ_TYPE_PAY = 2;
-    private static final int BIZ_TYPE_SETTLE = 3;
 
     private final VoucherMapper voucherMapper;
     private final EntryMapper entryMapper;
@@ -50,7 +47,7 @@ public class LedgerServiceImpl implements LedgerService {
         if (bizType == null || bizNo == null || bizNo.isEmpty()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "业务类型,业务id不能为空");
         }
-        if (bizType != BIZ_TYPE_RECHARGE && bizType != BIZ_TYPE_PAY && bizType != BIZ_TYPE_SETTLE) {
+        if (bizType != BizType.RECHARGE.getCode() && bizType != BizType.PAY.getCode() && bizType != BizType.SETTLE.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "业务类型只能是充值(1)、消费支付(2)或结算(3)");
         }
         if (entries == null || entries.size() < 2) {
@@ -65,13 +62,13 @@ public class LedgerServiceImpl implements LedgerService {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "分录账户不能为空");
             }
             if (entry.getDirection() == null
-                    || (entry.getDirection() != DIRECTION_DEBIT && entry.getDirection() != DIRECTION_CREDIT)) {
+                    || (entry.getDirection() != Direction.DEBIT.getCode() && entry.getDirection() != Direction.CREDIT.getCode())) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "分录方向只能是借(1)或贷(2)");
             }
             if (entry.getAmount() == null || entry.getAmount() <= 0) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "分录金额必须大于0");
             }
-            if (entry.getDirection() == DIRECTION_DEBIT) {
+            if (entry.getDirection() == Direction.DEBIT.getCode()) {
                 debitTotal += entry.getAmount();
             } else {
                 creditTotal += entry.getAmount();

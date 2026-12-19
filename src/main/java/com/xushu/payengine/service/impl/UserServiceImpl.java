@@ -1,7 +1,10 @@
 package com.xushu.payengine.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.xushu.payengine.common.AccountType;
+import com.xushu.payengine.common.Direction;
 import com.xushu.payengine.common.ErrorCode;
+import com.xushu.payengine.common.OwnerType;
 import com.xushu.payengine.dto.RegisterRequest;
 import com.xushu.payengine.dto.RegisterResponse;
 import com.xushu.payengine.exception.BusinessException;
@@ -21,9 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserServiceImpl implements UserService {
 
     private static final int USER_NAME_MAX_LENGTH = 64;
-    private static final int OWNER_TYPE_USER = 1;
-    private static final int ACCOUNT_TYPE_USER_BALANCE = 1;
-    private static final int DIRECTION_CREDIT = 2;
     private static final int STATUS_NORMAL = 1;
 
     private final UserMapper userMapper;
@@ -49,10 +49,10 @@ public class UserServiceImpl implements UserService {
 
         Account account = new Account();
         account.setAccountNo("A" + IdWorker.getIdStr());
-        account.setOwnerType(OWNER_TYPE_USER);
+        account.setOwnerType(OwnerType.USER.getCode());
         account.setOwnerId(user.getId());
-        account.setAccountType(ACCOUNT_TYPE_USER_BALANCE);
-        account.setDirection(DIRECTION_CREDIT);
+        account.setAccountType(AccountType.USER_BALANCE.getCode());
+        account.setDirection(Direction.CREDIT.getCode());
         account.setStatus(STATUS_NORMAL);
         accountMapper.insert(account);
 

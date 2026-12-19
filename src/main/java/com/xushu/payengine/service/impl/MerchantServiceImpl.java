@@ -1,7 +1,10 @@
 package com.xushu.payengine.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.xushu.payengine.common.AccountType;
+import com.xushu.payengine.common.Direction;
 import com.xushu.payengine.common.ErrorCode;
+import com.xushu.payengine.common.OwnerType;
 import com.xushu.payengine.dto.MerchantRegisterRequest;
 import com.xushu.payengine.dto.MerchantRegisterResponse;
 import com.xushu.payengine.exception.BusinessException;
@@ -21,10 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class MerchantServiceImpl implements MerchantService {
 
     private static final int MERCHANT_NAME_MAX_LENGTH = 64;
-    private static final int OWNER_TYPE_MERCHANT = 2;
-    private static final int ACCOUNT_TYPE_MERCHANT_AVAILABLE = 2;
-    private static final int ACCOUNT_TYPE_MERCHANT_PENDING = 3;
-    private static final int DIRECTION_CREDIT = 2;
     private static final int STATUS_NORMAL = 1;
 
     private final MerchantMapper merchantMapper;
@@ -49,8 +48,8 @@ public class MerchantServiceImpl implements MerchantService {
         merchantMapper.insert(merchant);
 
         //商户可用和商户待结算不一样 插入两个账户
-        Account availableAccount = createAccount(merchant.getId(), ACCOUNT_TYPE_MERCHANT_AVAILABLE);
-        Account pendingAccount = createAccount(merchant.getId(), ACCOUNT_TYPE_MERCHANT_PENDING);
+        Account availableAccount = createAccount(merchant.getId(), AccountType.MERCHANT_AVAILABLE.getCode());
+        Account pendingAccount = createAccount(merchant.getId(), AccountType.MERCHANT_PENDING.getCode());
 
         return new MerchantRegisterResponse(
                 merchant.getId(),
@@ -62,10 +61,10 @@ public class MerchantServiceImpl implements MerchantService {
     private Account createAccount(Long merchantId, int accountType) {
         Account account = new Account();
         account.setAccountNo("A" + IdWorker.getIdStr());
-        account.setOwnerType(OWNER_TYPE_MERCHANT);
+        account.setOwnerType(OwnerType.MERCHANT.getCode());
         account.setOwnerId(merchantId);
         account.setAccountType(accountType);
-        account.setDirection(DIRECTION_CREDIT);
+        account.setDirection(Direction.CREDIT.getCode());
         account.setStatus(STATUS_NORMAL);
         accountMapper.insert(account);
 

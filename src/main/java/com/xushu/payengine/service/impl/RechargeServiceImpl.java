@@ -2,7 +2,11 @@ package com.xushu.payengine.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.xushu.payengine.common.AccountType;
+import com.xushu.payengine.common.BizType;
+import com.xushu.payengine.common.Direction;
 import com.xushu.payengine.common.ErrorCode;
+import com.xushu.payengine.common.OwnerType;
 import com.xushu.payengine.dto.EntryParam;
 import com.xushu.payengine.dto.RechargeRequest;
 import com.xushu.payengine.dto.RechargeResponse;
@@ -25,6 +29,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RechargeServiceImpl implements RechargeService {
 
+    private static final String ACCOUNT_NO_RESERVE = "A_RESERVE";
+    private static final int STATUS_PROCESSING = 1;
+    private static final int STATUS_SUCCESS = 2;
+
     private final RechargeOrderMapper rechargeOrderMapper;
     private final AccountMapper accountMapper;
     private final LedgerService ledgerService;
@@ -42,15 +50,15 @@ public class RechargeServiceImpl implements RechargeService {
         //获取账户
         Account userAccount = accountMapper.selectOne(
                 new LambdaQueryWrapper<Account>()
-                        .eq(Account::getOwnerType, 1)
+                        .eq(Account::getOwnerType, OwnerType.USER.getCode())
                         .eq(Account::getOwnerId, request.getUserId())
-                        .eq(Account::getAccountType, 1));
+                        .eq(Account::getAccountType, AccountType.USER_BALANCE.getCode()));
         if (userAccount == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "用户余额账户不存在");
         }
         Account reserveAccount = accountMapper.selectOne(
                 new LambdaQueryWrapper<Account>()
-                        .eq(Account::getAccountNo, "A_RESERVE"));
+                        .eq(Account::getAccountNo, ACCOUNT_NO_RESERVE));
         if (reserveAccount == null) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "备付金账户不存在");
         }
@@ -60,24 +68,24 @@ public class RechargeServiceImpl implements RechargeService {
         rechargeOrder.setUserId(request.getUserId());
         rechargeOrder.setAccountId(userAccount.getId());
         rechargeOrder.setRechargeNo("R" + IdWorker.getIdStr());
-        rechargeOrder.setStatus(1);
+        rechargeOrder.setStatus(STATUS_PROCESSING);
         rechargeOrderMapper.insert(rechargeOrder);
 
         //2. 生成凭证并入账
         EntryParam debitEntry = new EntryParam();
         debitEntry.setAccountId(reserveAccount.getId());
-        debitEntry.setDirection(1);
+        debitEntry.setDirection(Direction.DEBIT.getCode());
         debitEntry.setAmount(request.getAmount());
 
         EntryParam creditEntry = new EntryParam();
         creditEntry.setAccountId(userAccount.getId());
-        creditEntry.setDirection(2);
+        creditEntry.setDirection(Direction.CREDIT.getCode());
         creditEntry.setAmount(request.getAmount());
 
-        Voucher voucher = ledgerService.post(1, rechargeOrder.getRechargeNo(), List.of(debitEntry, creditEntry));
+        Voucher voucher = ledgerService.post(BizType.RECHARGE.getCode(), rechargeOrder.getRechargeNo(), List.of(debitEntry, creditEntry));
 
         rechargeOrder.setVoucherId(voucher.getId());
-        rechargeOrder.setStatus(2);
+        rechargeOrder.setStatus(STATUS_SUCCESS);
         rechargeOrder.setCompletedAt(LocalDateTime.now());
         rechargeOrderMapper.updateById(rechargeOrder);
 
