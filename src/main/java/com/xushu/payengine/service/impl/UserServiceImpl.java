@@ -25,7 +25,6 @@ public class UserServiceImpl implements UserService {
     private static final int ACCOUNT_TYPE_USER_BALANCE = 1;
     private static final int DIRECTION_CREDIT = 2;
     private static final int STATUS_NORMAL = 1;
-    private static final String CURRENCY_CNY = "CNY";
 
     private final UserMapper userMapper;
     private final AccountMapper accountMapper;
@@ -54,7 +53,6 @@ public class UserServiceImpl implements UserService {
         account.setOwnerId(user.getId());
         account.setAccountType(ACCOUNT_TYPE_USER_BALANCE);
         account.setDirection(DIRECTION_CREDIT);
-        account.setCurrency(CURRENCY_CNY);
         account.setStatus(STATUS_NORMAL);
         accountMapper.insert(account);
 

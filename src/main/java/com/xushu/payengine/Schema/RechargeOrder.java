@@ -20,7 +20,6 @@ public class RechargeOrder {
     private Long userId;
     private Long accountId;
     private Long amount;
-    private String currency;
     private Integer status;
     private Long voucherId;
     private LocalDateTime completedAt;

@@ -21,7 +21,6 @@ public class PayOrder {
     private Long merchantId;
     private Long amount;
     private Long feeAmount;
-    private String currency;
     private Integer status;
     private Long voucherId;
     private LocalDateTime paidAt;

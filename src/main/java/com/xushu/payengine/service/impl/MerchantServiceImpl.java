@@ -26,7 +26,6 @@ public class MerchantServiceImpl implements MerchantService {
     private static final int ACCOUNT_TYPE_MERCHANT_PENDING = 3;
     private static final int DIRECTION_CREDIT = 2;
     private static final int STATUS_NORMAL = 1;
-    private static final String CURRENCY_CNY = "CNY";
 
     private final MerchantMapper merchantMapper;
     private final AccountMapper accountMapper;
@@ -67,7 +66,6 @@ public class MerchantServiceImpl implements MerchantService {
         account.setOwnerId(merchantId);
         account.setAccountType(accountType);
         account.setDirection(DIRECTION_CREDIT);
-        account.setCurrency(CURRENCY_CNY);
         account.setStatus(STATUS_NORMAL);
         accountMapper.insert(account);
 

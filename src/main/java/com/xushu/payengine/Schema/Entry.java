@@ -20,6 +20,5 @@ public class Entry {
     private Long accountId;
     private Integer direction;
     private Long amount;
-    private String currency;
     private LocalDateTime createdAt;
 }

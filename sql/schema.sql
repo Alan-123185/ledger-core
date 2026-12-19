@@ -44,13 +44,12 @@ CREATE TABLE IF NOT EXISTS `account` (
     `owner_id`     BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '归属 ID（user.id / merchant.id，内部户为 0）',
     `account_type` TINYINT         NOT NULL COMMENT '账户类型：1 用户余额 2 商户可用 3 商户待结算 4 备付金 5 手续费收入',
     `direction`    TINYINT         NOT NULL COMMENT '余额方向：1 借 2 贷',
-    `currency`     CHAR(3)         NOT NULL DEFAULT 'CNY' COMMENT '币种',
     `status`       TINYINT         NOT NULL DEFAULT 1 COMMENT '状态：1 正常 0 冻结/关闭',
     `created_at`   DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updated_at`   DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_account_no` (`account_no`),
-    UNIQUE KEY `uk_owner` (`owner_type`, `owner_id`, `account_type`, `currency`)
+    UNIQUE KEY `uk_owner` (`owner_type`, `owner_id`, `account_type`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '账户';
 
 CREATE TABLE IF NOT EXISTS `account_balance` (
@@ -83,7 +82,6 @@ CREATE TABLE IF NOT EXISTS `entry` (
     `account_id` BIGINT UNSIGNED NOT NULL COMMENT '账户 ID',
     `direction`  TINYINT         NOT NULL COMMENT '借贷方向：1 借 2 贷',
     `amount`     BIGINT          NOT NULL COMMENT '金额（分）',
-    `currency`   CHAR(3)         NOT NULL DEFAULT 'CNY' COMMENT '币种',
     `created_at` DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (`id`),
     KEY `idx_voucher_id` (`voucher_id`),
@@ -112,7 +110,6 @@ CREATE TABLE IF NOT EXISTS `recharge_order` (
     `user_id`      BIGINT UNSIGNED NOT NULL COMMENT '用户 ID',
     `account_id`   BIGINT UNSIGNED NOT NULL COMMENT '入账账户 ID',
     `amount`       BIGINT          NOT NULL COMMENT '充值金额（分）',
-    `currency`     CHAR(3)         NOT NULL DEFAULT 'CNY' COMMENT '币种',
     `status`       TINYINT         NOT NULL DEFAULT 1 COMMENT '状态：1 处理中 2 成功 3 失败',
     `voucher_id`   BIGINT UNSIGNED NULL COMMENT '凭证 ID',
     `completed_at` DATETIME(3)     NULL COMMENT '完成时间',
@@ -130,7 +127,6 @@ CREATE TABLE IF NOT EXISTS `pay_order` (
     `merchant_id`   BIGINT UNSIGNED NOT NULL COMMENT '商户 ID',
     `amount`        BIGINT          NOT NULL COMMENT '支付金额（分）',
     `fee_amount`    BIGINT          NOT NULL DEFAULT 0 COMMENT '平台手续费（分）',
-    `currency`      CHAR(3)         NOT NULL DEFAULT 'CNY' COMMENT '币种',
     `status`        TINYINT         NOT NULL DEFAULT 1 COMMENT '状态：1 处理中 2 成功 3 失败',
     `voucher_id`    BIGINT UNSIGNED NULL COMMENT '凭证 ID',
     `paid_at`       DATETIME(3)     NULL COMMENT '支付完成时间',
@@ -174,7 +170,6 @@ CREATE TABLE IF NOT EXISTS `settle_order` (
     `merchant_id` BIGINT UNSIGNED NOT NULL COMMENT '商户 ID',
     `settle_date` DATE            NOT NULL COMMENT '结算日期（T+1 的 T 日）',
     `amount`      BIGINT          NOT NULL COMMENT '结算金额（分）',
-    `currency`    CHAR(3)         NOT NULL DEFAULT 'CNY' COMMENT '币种',
     `status`      TINYINT         NOT NULL DEFAULT 1 COMMENT '状态：1 待结算 2 成功 3 失败',
     `voucher_id`  BIGINT UNSIGNED NULL COMMENT '凭证 ID',
     `created_at`  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

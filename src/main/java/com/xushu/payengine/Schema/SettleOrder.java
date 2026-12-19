@@ -21,7 +21,6 @@ public class SettleOrder {
     private Long merchantId;
     private LocalDate settleDate;
     private Long amount;
-    private String currency;
     private Integer status;
     private Long voucherId;
     private LocalDateTime createdAt;

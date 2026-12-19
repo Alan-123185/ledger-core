@@ -21,7 +21,6 @@ public class Account {
     private Long ownerId;
     private Integer accountType;
     private Integer direction;
-    private String currency;
     private Integer status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

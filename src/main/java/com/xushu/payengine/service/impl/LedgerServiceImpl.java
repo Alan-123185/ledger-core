@@ -60,7 +60,6 @@ public class LedgerServiceImpl implements LedgerService {
 
         long debitTotal = 0;
         long creditTotal = 0;
-        String currency = null;
         for (EntryParam entry : entries) {
             if (entry == null || entry.getAccountId() == null) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "分录账户不能为空");
@@ -71,14 +70,6 @@ public class LedgerServiceImpl implements LedgerService {
             }
             if (entry.getAmount() == null || entry.getAmount() <= 0) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "分录金额必须大于0");
-            }
-            if (entry.getCurrency() == null || entry.getCurrency().isEmpty()) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "分录币种不能为空");
-            }
-            if (currency == null) {
-                currency = entry.getCurrency();
-            } else if (!currency.equals(entry.getCurrency())) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "分录币种必须一致");
             }
             if (entry.getDirection() == DIRECTION_DEBIT) {
                 debitTotal += entry.getAmount();
@@ -96,9 +87,6 @@ public class LedgerServiceImpl implements LedgerService {
             }
             if (account.getStatus() != STATUS_NORMAL) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "账户状态异常,不可记账");
-            }
-            if (!currency.equals(account.getCurrency())) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "分录币种与账户币种不一致");
             }
         }
         if (debitTotal != creditTotal) {
@@ -125,7 +113,6 @@ public class LedgerServiceImpl implements LedgerService {
             entry.setDirection(ety.getDirection());
             entry.setAccountId(ety.getAccountId());
             entry.setAmount(ety.getAmount());
-            entry.setCurrency(ety.getCurrency());
             entry.setVoucherId(voucher.getId());
             entryMapper.insert(entry);
         }
