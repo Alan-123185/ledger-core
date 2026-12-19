@@ -12,8 +12,10 @@ import com.xushu.payengine.dto.RechargeRequest;
 import com.xushu.payengine.dto.RechargeResponse;
 import com.xushu.payengine.exception.BusinessException;
 import com.xushu.payengine.mapper.AccountMapper;
+import com.xushu.payengine.mapper.IdempotentRecordMapper;
 import com.xushu.payengine.mapper.RechargeOrderMapper;
 import com.xushu.payengine.schema.Account;
+import com.xushu.payengine.schema.IdempotentRecord;
 import com.xushu.payengine.schema.RechargeOrder;
 import com.xushu.payengine.schema.Voucher;
 import com.xushu.payengine.service.LedgerService;
@@ -36,6 +38,7 @@ public class RechargeServiceImpl implements RechargeService {
     private final RechargeOrderMapper rechargeOrderMapper;
     private final AccountMapper accountMapper;
     private final LedgerService ledgerService;
+    private final IdempotentRecordMapper idempotentRecordMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -62,12 +65,34 @@ public class RechargeServiceImpl implements RechargeService {
         if (reserveAccount == null) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "备付金账户不存在");
         }
+        //判断是否已经有了幂等记录
+        IdempotentRecord existRecord = idempotentRecordMapper.selectOne(
+                new LambdaQueryWrapper<IdempotentRecord>()
+                        .eq(IdempotentRecord::getBizType, BizType.RECHARGE.getCode())
+                        .eq(IdempotentRecord::getBizNo, request.getRechargeNo()));
+        if (existRecord != null) {
+            if (existRecord.getStatus() == STATUS_SUCCESS) {
+                RechargeOrder existOrder = rechargeOrderMapper.selectOne(
+                        new LambdaQueryWrapper<RechargeOrder>()
+                                .eq(RechargeOrder::getRechargeNo, request.getRechargeNo()));
+                return new RechargeResponse(existOrder.getRechargeNo(), existOrder.getVoucherId());
+            }
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR, "该充值请求正在处理中,请稍后重试");
+        }
+        //插入幂等记录
+        IdempotentRecord idempotentRecord = new IdempotentRecord();
+        idempotentRecord.setBizType(BizType.RECHARGE.getCode());
+        idempotentRecord.setBizNo(request.getRechargeNo());
+        idempotentRecord.setCreatedAt(LocalDateTime.now());
+        idempotentRecord.setStatus(STATUS_PROCESSING);
+        idempotentRecordMapper.insert(idempotentRecord);
+
         //添加充值订单
         RechargeOrder rechargeOrder = new RechargeOrder();
         rechargeOrder.setAmount(request.getAmount());
         rechargeOrder.setUserId(request.getUserId());
         rechargeOrder.setAccountId(userAccount.getId());
-        rechargeOrder.setRechargeNo("R" + IdWorker.getIdStr());
+        rechargeOrder.setRechargeNo(request.getRechargeNo());
         rechargeOrder.setStatus(STATUS_PROCESSING);
         rechargeOrderMapper.insert(rechargeOrder);
 
@@ -88,6 +113,10 @@ public class RechargeServiceImpl implements RechargeService {
         rechargeOrder.setStatus(STATUS_SUCCESS);
         rechargeOrder.setCompletedAt(LocalDateTime.now());
         rechargeOrderMapper.updateById(rechargeOrder);
+
+        //更新幂等记录
+        idempotentRecord.setStatus(STATUS_SUCCESS);
+        idempotentRecordMapper.updateById(idempotentRecord);
 
         //3. 返回结果
         return new RechargeResponse(rechargeOrder.getRechargeNo(), voucher.getId());
