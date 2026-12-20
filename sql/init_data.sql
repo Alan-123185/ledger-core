@@ -18,3 +18,6 @@ INSERT IGNORE INTO `account_balance` (`account_id`, `available_balance`, `frozen
 SELECT `id`, 0, 0
 FROM `account`
 WHERE `account_no` IN ('A_RESERVE', 'A_FEE_INCOME');
+
+INSERT IGNORE INTO `fee_rule` (`merchant_id`, `fee_rate`, `status`)
+VALUES (0, 0.006000, 1);

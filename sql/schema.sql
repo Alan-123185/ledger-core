@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS `pay_order` (
     `pay_no`        VARCHAR(32)     NOT NULL COMMENT '支付单号',
     `user_id`       BIGINT UNSIGNED NOT NULL COMMENT '用户 ID',
     `merchant_id`   BIGINT UNSIGNED NOT NULL COMMENT '商户 ID',
+    `pay_mode`      TINYINT         NOT NULL DEFAULT 1 COMMENT '支付模式：1 钱包 2 直接支付',
     `amount`        BIGINT          NOT NULL COMMENT '支付金额（分）',
     `fee_amount`    BIGINT          NOT NULL DEFAULT 0 COMMENT '平台手续费（分）',
     `status`        TINYINT         NOT NULL DEFAULT 1 COMMENT '状态：1 处理中 2 成功 3 失败',

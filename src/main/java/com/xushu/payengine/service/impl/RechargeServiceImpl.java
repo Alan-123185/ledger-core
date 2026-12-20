@@ -55,11 +55,11 @@ public class RechargeServiceImpl implements RechargeService {
             throw new BusinessException(ErrorCode.BAD_REQUEST,"充值金额必须大于0");
         }
         //获取账户
-        Account userAccount = accountMapper.selectOne(
-                new LambdaQueryWrapper<Account>()
-                        .eq(Account::getOwnerType, OwnerType.USER.getCode())
-                        .eq(Account::getOwnerId, request.getUserId())
-                        .eq(Account::getAccountType, AccountType.USER_BALANCE.getCode()));
+        Account userAccount = accountMapper.selectByOwnerTypeAndOwnerIdAndAccountType(
+                OwnerType.USER.getCode(),
+                request.getUserId(),
+                AccountType.USER_BALANCE.getCode()
+            );
         if (userAccount == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "用户余额账户不存在");
         }

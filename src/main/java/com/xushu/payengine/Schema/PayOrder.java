@@ -26,4 +26,5 @@ public class PayOrder {
     private LocalDateTime paidAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Integer payMode;
 }
