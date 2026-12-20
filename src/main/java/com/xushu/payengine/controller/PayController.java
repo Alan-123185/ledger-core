@@ -1,7 +1,7 @@
 package com.xushu.payengine.controller;
 
 import com.xushu.payengine.common.Result;
-import com.xushu.payengine.dto.FreezeRequest;
+//import com.xushu.payengine.dto.FreezeRequest;
 import com.xushu.payengine.dto.PayRequest;
 import com.xushu.payengine.dto.PayResponse;
 import com.xushu.payengine.service.PayService;
@@ -23,15 +23,15 @@ public class PayController {
         return Result.success(payService.pay(request));
     }
 
-    @PostMapping("/freeze")
-    public Result<Void> freeze(@RequestBody FreezeRequest request) {
-        payService.freeze(request);
-        return Result.success();
-    }
-
-    @PostMapping("/unfreeze")
-    public Result<Void> unfreeze(@RequestBody FreezeRequest request) {
-        payService.unfreeze(request);
-        return Result.success();
-    }
+//    @PostMapping("/freeze")
+//    public Result<Void> freeze(@RequestBody FreezeRequest request) {
+//        payService.freeze(request);
+//        return Result.success();
+//    }
+//
+//    @PostMapping("/unfreeze")
+//    public Result<Void> unfreeze(@RequestBody FreezeRequest request) {
+//        payService.unfreeze(request);
+//        return Result.success();
+//    }
 }
