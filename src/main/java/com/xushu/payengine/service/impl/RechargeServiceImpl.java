@@ -1,7 +1,6 @@
 package com.xushu.payengine.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.xushu.payengine.common.AccountType;
 import com.xushu.payengine.common.BizType;
 import com.xushu.payengine.common.Direction;
@@ -21,6 +20,8 @@ import com.xushu.payengine.schema.Voucher;
 import com.xushu.payengine.service.LedgerService;
 import com.xushu.payengine.service.RechargeService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,9 @@ public class RechargeServiceImpl implements RechargeService {
         if(request.getUserId()==null){
             throw new BusinessException(ErrorCode.BAD_REQUEST,"用户ID不能为空");
         }
+        if (request.getRechargeNo() == null || request.getRechargeNo().isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "充值单号不能为空");
+        }
         if(request.getAmount()==null || request.getAmount()<=0){
             throw new BusinessException(ErrorCode.BAD_REQUEST,"充值金额必须大于0");
         }
@@ -69,7 +73,7 @@ public class RechargeServiceImpl implements RechargeService {
         IdempotentRecord existRecord = idempotentRecordMapper.selectOne(
                 new LambdaQueryWrapper<IdempotentRecord>()
                         .eq(IdempotentRecord::getBizType, BizType.RECHARGE.getCode())
-                        .eq(IdempotentRecord::getBizNo, request.getRechargeNo()));
+                        .eq(IdempotentRecord::getBizNo,request.getRechargeNo()));    //这里不需要用for update 因为会上锁并发情况下可能引起死锁
         if (existRecord != null) {
             if (existRecord.getStatus() == STATUS_SUCCESS) {
                 RechargeOrder existOrder = rechargeOrderMapper.selectOne(
@@ -85,7 +89,23 @@ public class RechargeServiceImpl implements RechargeService {
         idempotentRecord.setBizNo(request.getRechargeNo());
         idempotentRecord.setCreatedAt(LocalDateTime.now());
         idempotentRecord.setStatus(STATUS_PROCESSING);
-        idempotentRecordMapper.insert(idempotentRecord);
+        try {
+            idempotentRecordMapper.insert(idempotentRecord);
+        } catch (DuplicateKeyException e) {
+            IdempotentRecord existRecord1 = idempotentRecordMapper.selectOne(
+                    new LambdaQueryWrapper<IdempotentRecord>()
+                            .eq(IdempotentRecord::getBizType, BizType.RECHARGE.getCode())
+                            .eq(IdempotentRecord::getBizNo, request.getRechargeNo())
+                            .last("FOR UPDATE"));  //这里要加上FOR UPDATE锁住记录，防止读到旧视图的幂等记录
+            if (existRecord1 == null || existRecord1.getStatus() != STATUS_SUCCESS) {
+                throw new BusinessException(ErrorCode.BUSINESS_ERROR, "该充值请求正在处理中,请稍后重试");
+            }
+            RechargeOrder existOrder = rechargeOrderMapper.selectOne(
+                    new LambdaQueryWrapper<RechargeOrder>()
+                            .eq(RechargeOrder::getRechargeNo, request.getRechargeNo())
+                            .last("FOR UPDATE"));
+            return new RechargeResponse(existOrder.getRechargeNo(), existOrder.getVoucherId());
+        }
 
         //添加充值订单
         RechargeOrder rechargeOrder = new RechargeOrder();
