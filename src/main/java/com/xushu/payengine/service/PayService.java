@@ -7,7 +7,7 @@ import com.xushu.payengine.dto.PayResponse;
 public interface PayService {
     PayResponse pay(PayRequest request);
 
-    void freeze(FreezeRequest request);
-
-    void unfreeze(FreezeRequest request);
+//    void freeze(FreezeRequest request);
+//
+//    void unfreeze(FreezeRequest request);
 }

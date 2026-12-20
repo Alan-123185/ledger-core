@@ -221,20 +221,17 @@ public class PayServiceImpl implements PayService {
     }
 
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void freeze (FreezeRequest request){
-
-
-
-
-
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void unfreeze (FreezeRequest request){
-
-    }
+    //预授权暂时不做
+//    @Override
+//    @Transactional(rollbackFor = Exception.class)
+//    public void freeze (FreezeRequest request){
+//
+//    }
+//
+//    @Override
+//    @Transactional(rollbackFor = Exception.class)
+//    public void unfreeze (FreezeRequest request){
+//
+//    }
 
 }
