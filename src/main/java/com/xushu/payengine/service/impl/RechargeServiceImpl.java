@@ -5,6 +5,7 @@ import com.xushu.payengine.common.AccountType;
 import com.xushu.payengine.common.BizType;
 import com.xushu.payengine.common.Direction;
 import com.xushu.payengine.common.ErrorCode;
+import com.xushu.payengine.common.OrderStatus;
 import com.xushu.payengine.common.OwnerType;
 import com.xushu.payengine.dto.EntryParam;
 import com.xushu.payengine.dto.RechargeRequest;
@@ -33,8 +34,6 @@ import java.util.List;
 public class RechargeServiceImpl implements RechargeService {
 
     private static final String ACCOUNT_NO_RESERVE = "A_RESERVE";
-    private static final int STATUS_PROCESSING = 1;
-    private static final int STATUS_SUCCESS = 2;
 
     private final RechargeOrderMapper rechargeOrderMapper;
     private final AccountMapper accountMapper;
@@ -75,7 +74,7 @@ public class RechargeServiceImpl implements RechargeService {
                         .eq(IdempotentRecord::getBizType, BizType.RECHARGE.getCode())
                         .eq(IdempotentRecord::getBizNo,request.getRechargeNo()));    //这里不需要用for update 因为会上锁并发情况下可能引起死锁
         if (existRecord != null) {
-            if (existRecord.getStatus() == STATUS_SUCCESS) {
+            if (existRecord.getStatus() == OrderStatus.SUCCESS.getCode()) {
                 RechargeOrder existOrder = rechargeOrderMapper.selectOne(
                         new LambdaQueryWrapper<RechargeOrder>()
                                 .eq(RechargeOrder::getRechargeNo, request.getRechargeNo()));
@@ -88,7 +87,7 @@ public class RechargeServiceImpl implements RechargeService {
         idempotentRecord.setBizType(BizType.RECHARGE.getCode());
         idempotentRecord.setBizNo(request.getRechargeNo());
         idempotentRecord.setCreatedAt(LocalDateTime.now());
-        idempotentRecord.setStatus(STATUS_PROCESSING);
+        idempotentRecord.setStatus(OrderStatus.PROCESSING.getCode());
         try {
             idempotentRecordMapper.insert(idempotentRecord);
         } catch (DuplicateKeyException e) {
@@ -97,7 +96,7 @@ public class RechargeServiceImpl implements RechargeService {
                             .eq(IdempotentRecord::getBizType, BizType.RECHARGE.getCode())
                             .eq(IdempotentRecord::getBizNo, request.getRechargeNo())
                             .last("FOR UPDATE"));  //这里要加上FOR UPDATE锁住记录，防止读到旧视图的幂等记录
-            if (existRecord1 == null || existRecord1.getStatus() != STATUS_SUCCESS) {
+            if (existRecord1 == null || existRecord1.getStatus() != OrderStatus.SUCCESS.getCode()) {
                 throw new BusinessException(ErrorCode.BUSINESS_ERROR, "该充值请求正在处理中,请稍后重试");
             }
             RechargeOrder existOrder = rechargeOrderMapper.selectOne(
@@ -113,7 +112,7 @@ public class RechargeServiceImpl implements RechargeService {
         rechargeOrder.setUserId(request.getUserId());
         rechargeOrder.setAccountId(userAccount.getId());
         rechargeOrder.setRechargeNo(request.getRechargeNo());
-        rechargeOrder.setStatus(STATUS_PROCESSING);
+        rechargeOrder.setStatus(OrderStatus.PROCESSING.getCode());
         rechargeOrderMapper.insert(rechargeOrder);
 
         //2. 生成凭证并入账
@@ -130,12 +129,12 @@ public class RechargeServiceImpl implements RechargeService {
         Voucher voucher = ledgerService.post(BizType.RECHARGE.getCode(), rechargeOrder.getRechargeNo(), List.of(debitEntry, creditEntry));
 
         rechargeOrder.setVoucherId(voucher.getId());
-        rechargeOrder.setStatus(STATUS_SUCCESS);
+        rechargeOrder.setStatus(OrderStatus.SUCCESS.getCode());
         rechargeOrder.setCompletedAt(LocalDateTime.now());
         rechargeOrderMapper.updateById(rechargeOrder);
 
         //更新幂等记录
-        idempotentRecord.setStatus(STATUS_SUCCESS);
+        idempotentRecord.setStatus(OrderStatus.SUCCESS.getCode());
         idempotentRecordMapper.updateById(idempotentRecord);
 
         //3. 返回结果

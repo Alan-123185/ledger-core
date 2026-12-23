@@ -26,10 +26,6 @@ public class PayServiceImpl implements PayService {
     private static final String ACCOUNT_NO_FEE_INCOME = "A_FEE_INCOME";
     private static final int FEE_RULE_STATUS_ENABLED = 1;
     private static final long DEFAULT_FEE_RULE_MERCHANT_ID = 0L;
-    private static final int STATUS_SUCCESS = 2;
-    private static final int STATUS_PROCESSING = 1;
-    private static final int PAY_MODE_WALLET = 1;
-    private static final int PAY_MODE_DIRECT = 2;
 
     private final PayOrderMapper payOrderMapper;
     private final FeeRuleMapper feeRuleMapper;
@@ -41,7 +37,7 @@ public class PayServiceImpl implements PayService {
     @Transactional(rollbackFor = Exception.class)
     public PayResponse pay(PayRequest request) {
         //输入校验
-        if (request.getPayMode() != PAY_MODE_DIRECT && request.getPayMode() != PAY_MODE_WALLET) {
+        if (request.getPayMode() != PayMode.DIRECT.getCode() && request.getPayMode() != PayMode.WALLET.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "支付方式不合法");
         }
         if (request.getPayNo() == null || request.getPayNo().isEmpty()) {
@@ -115,7 +111,7 @@ public class PayServiceImpl implements PayService {
                         .eq(IdempotentRecord::getBizType, BizType.PAY.getCode())
                         .eq(IdempotentRecord::getBizNo, request.getPayNo()));
         if (existRecord != null) {
-            if (existRecord.getStatus() == STATUS_SUCCESS) {
+            if (existRecord.getStatus() == OrderStatus.SUCCESS.getCode()) {
                 PayOrder existOrder = payOrderMapper.selectOne(
                         new LambdaQueryWrapper<PayOrder>()
                                 .eq(PayOrder::getPayNo, request.getPayNo()));
@@ -129,7 +125,7 @@ public class PayServiceImpl implements PayService {
         idempotentRecord.setBizType(BizType.PAY.getCode());
         idempotentRecord.setBizNo(request.getPayNo());
         idempotentRecord.setCreatedAt(LocalDateTime.now());
-        idempotentRecord.setStatus(STATUS_PROCESSING);
+        idempotentRecord.setStatus(OrderStatus.PROCESSING.getCode());
         try {
             idempotentRecordMapper.insert(idempotentRecord);
         } catch (DuplicateKeyException e) {
@@ -138,7 +134,7 @@ public class PayServiceImpl implements PayService {
                             .eq(IdempotentRecord::getBizType, BizType.PAY.getCode())
                             .eq(IdempotentRecord::getBizNo, request.getPayNo())
                             .last("FOR UPDATE"));  //这里要加上FOR UPDATE锁住记录，防止读到旧视图的幂等记录
-            if (existRecord1 == null || existRecord1.getStatus() != STATUS_SUCCESS) {
+            if (existRecord1 == null || existRecord1.getStatus() != OrderStatus.SUCCESS.getCode()) {
                 throw new BusinessException(ErrorCode.BUSINESS_ERROR, "该支付请求正在处理中,请稍后重试");
             }
             PayOrder existOrder = payOrderMapper.selectOne(
@@ -156,14 +152,14 @@ public class PayServiceImpl implements PayService {
         payOrder.setPayMode(request.getPayMode());
         payOrder.setAmount(request.getAmount());
         payOrder.setFeeAmount(feeAmount);
-        payOrder.setStatus(STATUS_PROCESSING);
+        payOrder.setStatus(OrderStatus.PROCESSING.getCode());
         payOrderMapper.insert(payOrder);
 
         //构造EntryParam 平台
 
         List<EntryParam> entries=new ArrayList<>();
 
-        if(request.getPayMode()==PAY_MODE_WALLET) {
+        if(request.getPayMode()==PayMode.WALLET.getCode()) {
             //借 用户余额
             EntryParam userDebitEntry = new EntryParam();
             userDebitEntry.setAccountId(userAccount.getId());
@@ -185,7 +181,7 @@ public class PayServiceImpl implements PayService {
             entries.add(feeCreditEntry);
 
         }
-        else if(request.getPayMode()==PAY_MODE_DIRECT) {
+        else if(request.getPayMode()==PayMode.DIRECT.getCode()) {
             //借 备付金
             EntryParam reserveDebitEntry = new EntryParam();
             reserveDebitEntry.setAccountId(reserveAccount.getId());
@@ -209,12 +205,12 @@ public class PayServiceImpl implements PayService {
         Voucher voucher = ledgerService.post(BizType.PAY.getCode(), payOrder.getPayNo(), entries);
 
         payOrder.setVoucherId(voucher.getId());
-        payOrder.setStatus(STATUS_SUCCESS);
+        payOrder.setStatus(OrderStatus.SUCCESS.getCode());
         payOrder.setPaidAt(LocalDateTime.now());
         payOrderMapper.updateById(payOrder);
 
         //更新幂等记录
-        idempotentRecord.setStatus(STATUS_SUCCESS);
+        idempotentRecord.setStatus(OrderStatus.SUCCESS.getCode());
         idempotentRecordMapper.updateById(idempotentRecord);
 
         return new PayResponse(payOrder.getPayNo(),feeAmount,voucher.getId());

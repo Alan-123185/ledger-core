@@ -6,7 +6,10 @@ import com.xushu.payengine.common.AccountType;
 import com.xushu.payengine.common.BizType;
 import com.xushu.payengine.common.Direction;
 import com.xushu.payengine.common.ErrorCode;
+import com.xushu.payengine.common.OrderStatus;
 import com.xushu.payengine.common.OwnerType;
+import com.xushu.payengine.common.SettleBatchStatus;
+import com.xushu.payengine.common.SettleOrderStatus;
 import com.xushu.payengine.dto.EntryParam;
 import com.xushu.payengine.dto.SettleBatchDetailResponse;
 import com.xushu.payengine.dto.SettleBatchRequest;
@@ -40,13 +43,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SettleServiceImpl implements SettleService {
 
-    private static final int PAY_STATUS_SUCCESS = 2;
-    private static final int BATCH_STATUS_PENDING = 1;
-    private static final int BATCH_STATUS_PROCESSING = 2;
-    private static final int BATCH_STATUS_DONE = 3;
-    private static final int ORDER_STATUS_PENDING = 1;
-    private static final int ORDER_STATUS_SUCCESS = 2;
-
     private final SettleBatchMapper settleBatchMapper;
     private final SettleOrderMapper settleOrderMapper;
     private final PayOrderMapper payOrderMapper;
@@ -77,7 +73,7 @@ public class SettleServiceImpl implements SettleService {
         LocalDateTime dayEnd = dayStart.plusDays(1);
         List<PayOrder> paidOrders = payOrderMapper.selectList(
                 new LambdaQueryWrapper<PayOrder>()
-                        .eq(PayOrder::getStatus, PAY_STATUS_SUCCESS)
+                        .eq(PayOrder::getStatus, OrderStatus.SUCCESS.getCode())
                         .ge(PayOrder::getPaidAt, dayStart)
                         .lt(PayOrder::getPaidAt, dayEnd));
         Map<Long, Long> merchantAmountMap = new LinkedHashMap<>();
@@ -93,7 +89,7 @@ public class SettleServiceImpl implements SettleService {
         SettleBatch settleBatch = new SettleBatch();
         settleBatch.setBatchNo("B" + IdWorker.getIdStr());  //这张表的列唯一性由settleDate保证，batchNo只是为了方便查询,不需要外部传入
         settleBatch.setSettleDate(request.getSettleDate());
-        settleBatch.setStatus(BATCH_STATUS_PENDING);
+        settleBatch.setStatus(SettleBatchStatus.PENDING.getCode());
         settleBatch.setTotalCount(merchantAmountMap.size());
         settleBatch.setTotalAmount(totalAmount);
         settleBatch.setCreatedAt(LocalDateTime.now());
@@ -113,7 +109,7 @@ public class SettleServiceImpl implements SettleService {
             settleOrder.setMerchantId(entry.getKey());
             settleOrder.setSettleDate(request.getSettleDate());
             settleOrder.setAmount(entry.getValue());
-            settleOrder.setStatus(ORDER_STATUS_PENDING);
+            settleOrder.setStatus(SettleOrderStatus.PENDING.getCode());
             settleOrder.setCreatedAt(LocalDateTime.now());
             settleOrderMapper.insert(settleOrder);
         }
@@ -135,13 +131,13 @@ public class SettleServiceImpl implements SettleService {
         if (settleBatch == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "批次不存在");
         }
-        if (settleBatch.getStatus() == BATCH_STATUS_DONE) {
+        if (settleBatch.getStatus() == SettleBatchStatus.DONE.getCode()) {
             return toBatchResponse(settleBatch);
         }
-        if (settleBatch.getStatus() != BATCH_STATUS_PENDING) {
+        if (settleBatch.getStatus() != SettleBatchStatus.PENDING.getCode()) {
             throw new BusinessException(ErrorCode.BUSINESS_ERROR, "当前批次状态不能执行结算");
         }
-        settleBatch.setStatus(BATCH_STATUS_PROCESSING);
+        settleBatch.setStatus(SettleBatchStatus.PROCESSING.getCode());
         settleBatchMapper.updateById(settleBatch);
 
         //2.逐条明细组装分录（借 商户待结算，贷 商户可用），调用 ledgerService.post
@@ -178,11 +174,11 @@ public class SettleServiceImpl implements SettleService {
 
             //3.回写明细 voucherId、状态，全部成功后批次置为已完成
             order.setVoucherId(voucher.getId());
-            order.setStatus(ORDER_STATUS_SUCCESS);
+            order.setStatus(SettleOrderStatus.SUCCESS.getCode());
             settleOrderMapper.updateById(order);
         }
 
-        settleBatch.setStatus(BATCH_STATUS_DONE);
+        settleBatch.setStatus(SettleBatchStatus.DONE.getCode());
         settleBatch.setFinishedAt(LocalDateTime.now());
         settleBatchMapper.updateById(settleBatch);
         return toBatchResponse(settleBatch);
