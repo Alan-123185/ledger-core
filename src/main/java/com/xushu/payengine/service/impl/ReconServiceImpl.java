@@ -108,11 +108,6 @@ public class ReconServiceImpl implements ReconService {
         }
 
         //2. 业务单据与凭证对应关系校验
-        Set<String> voucherKeys = new HashSet<>();
-        for (Voucher voucher : vouchers) {
-            voucherKeys.add(bizKey(voucher.getBizType(), voucher.getBizNo()));
-        }
-
         //2.1 业务无凭证：当天成功的业务单没有对应凭证
         List<RechargeOrder> rechargeOrders = rechargeOrderMapper.selectList(
                 new LambdaQueryWrapper<RechargeOrder>()
@@ -120,7 +115,11 @@ public class ReconServiceImpl implements ReconService {
                         .ge(RechargeOrder::getCompletedAt, dayStart)
                         .lt(RechargeOrder::getCompletedAt, dayEnd));
         for (RechargeOrder order : rechargeOrders) {
-            if (!voucherKeys.contains(bizKey(BizType.RECHARGE.getCode(), order.getRechargeNo()))) {
+            long voucherCount = voucherMapper.selectCount(
+                    new LambdaQueryWrapper<Voucher>()
+                            .eq(Voucher::getBizType, BizType.RECHARGE.getCode())
+                            .eq(Voucher::getBizNo, order.getRechargeNo()));
+            if (voucherCount == 0) {
                 insertDiff(reconDate, DiffType.BIZ_NO_VOUCHER.getCode(), BizType.RECHARGE.getCode(),
                         order.getRechargeNo(), order.getAmount(), "充值单无对应凭证");
                 diffCount++;
@@ -133,7 +132,11 @@ public class ReconServiceImpl implements ReconService {
                         .ge(PayOrder::getPaidAt, dayStart)
                         .lt(PayOrder::getPaidAt, dayEnd));
         for (PayOrder order : payOrders) {
-            if (!voucherKeys.contains(bizKey(BizType.PAY.getCode(), order.getPayNo()))) {
+            long voucherCount = voucherMapper.selectCount(
+                    new LambdaQueryWrapper<Voucher>()
+                            .eq(Voucher::getBizType, BizType.PAY.getCode())
+                            .eq(Voucher::getBizNo, order.getPayNo()));
+            if (voucherCount == 0) {
                 insertDiff(reconDate, DiffType.BIZ_NO_VOUCHER.getCode(), BizType.PAY.getCode(),
                         order.getPayNo(), order.getAmount(), "支付单无对应凭证");
                 diffCount++;
@@ -163,7 +166,11 @@ public class ReconServiceImpl implements ReconService {
             String batchNo = batchNoMap.get(order.getBatchId());
             String bizNo = (batchNo == null ? String.valueOf(order.getBatchId()) : batchNo)
                     + "-" + order.getMerchantId();
-            if (!voucherKeys.contains(bizKey(BizType.SETTLE.getCode(), bizNo))) {
+            long voucherCount = voucherMapper.selectCount(
+                    new LambdaQueryWrapper<Voucher>()
+                            .eq(Voucher::getBizType, BizType.SETTLE.getCode())
+                            .eq(Voucher::getBizNo, bizNo));
+            if (voucherCount == 0) {
                 insertDiff(reconDate, DiffType.BIZ_NO_VOUCHER.getCode(), BizType.SETTLE.getCode(),
                         bizNo, order.getAmount(), "结算明细无对应凭证");
                 diffCount++;
@@ -271,9 +278,5 @@ public class ReconServiceImpl implements ReconService {
         diff.setDescription(description);
         diff.setStatus(DiffStatus.PENDING.getCode());
         reconciliationDiffMapper.insert(diff);
-    }
-
-    private String bizKey(Integer bizType, String bizNo) {
-        return bizType + ":" + bizNo;
     }
 }
